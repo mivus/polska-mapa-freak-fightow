@@ -3,83 +3,59 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Mapa relacji — polskie freak fighty</title>
-<meta name="description" content="Interaktywna mapa relacji polskich freak fightów: konflikty, zgody, walki i ich wyniki, perspektywy.">
+<title>FREAK RELATIONS — mapa relacji zawodników</title>
+<meta name="description" content="Rozbudowana, interaktywna mapa relacji polskich freak fighterów: konflikty, zgody, walki z wynikami i prognozy.">
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
 <header>
-  <div class="titles">
-    <h1>🥊 Mapa relacji freak fightów</h1>
-    <p class="subtitle">Kto z kim ma wojnę 💢 · kto się pojednał 🤝 · które beefy rozstrzygnęły walki ⚔ i z jakim wynikiem 🏆 · co będzie dalej 🔮</p>
+  <div>
+    <h1>🥊 FREAK RELATIONS</h1>
+    <p class="subtitle">Interaktywna mapa relacji zawodników polskich freak fightów — kto z kim ma wojnę 💢, kto się pojednał 🤝, które beefy rozstrzygnęły walki ⚔ (i z jakim wynikiem 🏆), co będzie dalej 🔮</p>
   </div>
   <div class="stats" id="stats"></div>
 </header>
 
-<nav class="tabs">
-  <button class="tab active" data-tab="siec">🕸️ Sieć relacji</button>
-  <button class="tab" data-tab="zawodnicy">👥 Zawodnicy</button>
-  <button class="tab" data-tab="czas">📜 Oś czasu</button>
-  <button class="tab" data-tab="przyszlosc">🔮 Co dalej</button>
-  <button class="tab" data-tab="info">ℹ️ O projekcie</button>
-</nav>
+<div class="toolbar">
+  <div class="filters">
+    <label class="filter"><input type="checkbox" id="f-beef" checked><span class="chip beef">💢 konflikty</span></label>
+    <label class="filter"><input type="checkbox" id="f-fight" checked><span class="chip fight">⚔ walki</span></label>
+    <label class="filter"><input type="checkbox" id="f-truce" checked><span class="chip truce">🤝 zgody</span></label>
+    <label class="filter"><input type="checkbox" id="f-upcoming" checked><span class="chip upcoming">⏳ zapowiedziane</span></label>
+  </div>
+  <input type="search" id="search" list="fighters-list" placeholder="🔍 szukaj zawodnika…">
+  <datalist id="fighters-list"></datalist>
+  <div class="tools">
+    <button id="btn-random" title="Przejdź do losowego aktywnego konfliktu">💥 losowa wojna</button>
+    <button id="btn-reset" title="Wyśrodkuj i przywróć zoom">⤢ reset widoku</button>
+  </div>
+</div>
 
 <main>
-  <!-- SIEĆ RELACJI -->
-  <section id="tab-siec" class="tabpage active">
-    <div class="layout">
-      <div class="graph-side">
-        <div class="toolbar">
-          <label class="filter" title="Aktywne i zamknięte beefy"><input type="checkbox" id="f-beef" checked> <span class="chip beef">💢 konflikty</span></label>
-          <label class="filter"><input type="checkbox" id="f-fight" checked> <span class="chip fight">⚔ walki</span></label>
-          <label class="filter"><input type="checkbox" id="f-truce" checked> <span class="chip truce">🤝 zgody</span></label>
-          <label class="filter"><input type="checkbox" id="f-upcoming" checked> <span class="chip upcoming">⏳ zapowiedziane</span></label>
-          <input type="search" id="search" placeholder="🔍 znajdź zawodnika…">
-        </div>
-        <div id="graph-wrap">
-          <svg id="graph"></svg>
-          <div class="hint">🖱️ przeciągaj węzły · kółko = zoom · kliknij zawodnika, aby zobaczyć relacje</div>
-        </div>
-      </div>
-      <aside id="panel" class="panel">
-        <div class="panel-empty">Kliknij <b>węzeł</b> na mapie relacji, aby zobaczyć profil zawodnika: bilans, konflikty, wyniki walk i perspektywy.</div>
-      </aside>
+  <div id="graph-wrap">
+    <svg id="graph"></svg>
+    <div class="legend">
+      <div><span class="ln beef"></span> konflikt aktywny</div>
+      <div><span class="ln beef resolved"></span> konflikt rozwiązany</div>
+      <div><span class="ln fight"></span> walka (strzałka → pokonany)</div>
+      <div><span class="ln truce"></span> zgoda / pojednanie</div>
+      <div><span class="ln upcoming"></span> zapowiedziana walka</div>
     </div>
-  </section>
+    <div class="hint">🖱️ przeciągaj węzły · kółko = zoom · tło = przesuwanie · dwuklik = reset · kliknij zawodnika</div>
+  </div>
 
-  <!-- ZAWODNICY -->
-  <section id="tab-zawodnicy" class="tabpage">
-    <div id="fighters-grid" class="cards"></div>
-  </section>
-
-  <!-- OŚ CZASU -->
-  <section id="tab-czas" class="tabpage">
-    <div class="panel wide">
-      <h2>📜 Historia sceny — od pierwszego freak fightu do dziś</h2>
-      <ol id="timeline" class="timeline"></ol>
-    </div>
-  </section>
-
-  <!-- PRZYSZŁOŚĆ -->
-  <section id="tab-przyszlosc" class="tabpage">
-    <div class="panel wide">
-      <h2>🔮 Co można się spodziewać — prognozy i zapowiedzi</h2>
-      <div id="forecasts" class="cards small"></div>
-      <h2>⏳ Zakontraktowane walki</h2>
-      <div id="upcoming-list"></div>
-    </div>
-  </section>
-
-  <!-- INFO -->
-  <section id="tab-info" class="tabpage">
-    <div class="panel wide">
-      <h2>ℹ️ O projekcie</h2>
-      <p>Interaktywna mapa relacji polskiej sceny freak fightów. Graf pokazuje <b class="c-beef">konflikty</b> (aktywne 🔥 i rozwiązane ✅), <b class="c-fight">walki</b> ze strzałką skierowaną do pokonanego i wynikiem przy zwycięzcy, <b class="c-truce">zgody/pojednania</b> oraz <b class="c-upcoming">zapowiedziane walki</b>.</p>
-      <p>Dane zestawione z publicznych źródeł: pl.wikipedia.org, zawodtyper.pl, kanalsportowy.pl, fightsport.pl, sport.interia.pl, sport1.pl, supersport.se.pl, mma.pl, efortuna.pl, meczyki.pl (stan: grudzień 2026). Projekt rozrywkowo-edukacyjny — bilanse liczone są tylko z walk ujętych w bazie, więc mogą być niepełne.</p>
-      <p>Kod i dane: <a href="https://github.com/mivus/polska-mapa-freak-fightow">github.com/mivus/polska-mapa-freak-fightow</a>. Nowe relacje dodaje się w <code>data.js</code> — mapa aktualizuje się sama.</p>
-    </div>
-  </section>
+  <aside id="panel" class="panel"></aside>
 </main>
+
+<section class="radar">
+  <h2>🔮 Co można się spodziewać — radar sceny</h2>
+  <div id="forecasts" class="fcards"></div>
+</section>
+
+<footer>
+  Projekt rozrywkowo-edukacyjny · dane z publicznych źródeł, stan: grudzień 2026 · bilanse liczone tylko z walk ujętych w bazie ·
+  <a href="https://github.com/mivus/polska-mapa-freak-fightow">github.com/mivus/polska-mapa-freak-fightow</a>
+</footer>
 
 <script src="data.js"></script>
 <script src="app.js"></script>

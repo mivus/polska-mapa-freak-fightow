@@ -1,37 +1,32 @@
-# 🥊 Mapa relacji — polskie freak fighty
+# 🥊 FREAK RELATIONS
 
-Interaktywna **mapa relacji** polskiej sceny freak fightów: kto z kim ma wojnę, kto się pojednał, które konflikty rozstrzygnęły walki — **z jakim wynikiem** — i czego można się spodziewać dalej.
+Rozbudowana, interaktywna **mapa relacji zawodników** polskich freak fightów. Bez zbędnych dodatków — czysty graf: kto z kim ma wojnę, kto się pojednał, które konflikty rozstrzygnęły walki (i z jakim wynikiem) oraz czego można się spodziewać dalej.
 
-## Zobacz online
+**Online:** https://mivus.github.io/polska-mapa-freak-fightow/
 
-```
-https://mivus.github.io/polska-mapa-freak-fightow/
-```
+## Funkcje mapy
 
-## Co znajdziesz na mapie
-
-- **🕸️ Sieć relacji** — graf siłowy (przeciąganie węzłów, zoom, pan):
-  - 🔥 **aktywne konflikty** (czerwone, ciągłe),
-  - ✅ **konflikty rozwiązane** (czerwone, przerywane — walką lub zgodą),
-  - ⚔ **walki** (złote) ze **strzałką wskazującą pokonanego**, etykietą zwycięzcy 🏆 i skrótem metody (KO/TKO/SUB/PT/DQ),
-  - 🤝 **zgody / pojednania** (zielone, przerywane),
-  - ⏳ **zapowiedziane walki** (niebieskie).
-  - Kliknięcie zawodnika otwiera profil: bilans, wszystkie relacje z wynikami i perspektywami na przyszłość.
-- **👥 Zawodnicy** — karty z bilansami i opisami.
-- **📜 Oś czasu** — cała historia sceny od pierwszego freak fightu (Pudzian vs Najman, 2009) po Prime 19 (2026), z wynikami walk.
-- **🔮 Co dalej** — prognozy: trylogia Najman–Muran, finał beefu Labryga–Załęcki (FAME 34, 12.12.2026), wojna Kasjo–Tańcula o Prime, przyszłość Kwiecińskiego, relacje FAME–Prime.
+- **Graf siłowy** (SVG, vanilla JS): przeciąganie węzłów, zoom kółkiem, przesuwanie tła, dwuklik = reset widoku.
+- **Krawędzie zależne od typu relacji:**
+  - 🔥 **konflikt aktywny** — czerwona ciągła,
+  - ✅ **konflikt rozwiązany** (walką lub zgodą) — czerwona przerywana,
+  - ⚔ **walka** — złota, **strzałka wskazuje pokonanego**, przy zwycięzcy etykieta 🏆, na środku skrót metody (KO/TKO/SUB/PT/DQ),
+  - 🤝 **zgoda / pojednanie** — zielona przerywana,
+  - ⏳ **zapowiedziana walka** — niebieska przerywana.
+- **Hover** na zawodniku podświetla jego powiązania i przyciemnia resztę grafu; tooltipy na węzłach i krawędziach.
+- **Panel profilu** po kliknięciu: bilans, aktywne wojny, wszystkie relacje z wynikami walk i perspektywy na przyszłość.
+- **TOPKI** (gdy nic nie zaznaczono): największe aktywne wojny, najwięcej zwycięstw, nadchodzące walki.
+- **Filtry** relacji, wyszukiwarka z podpowiedziami i przycisk „💥 losowa wojna”.
+- **Radar sceny** — prognozy i zakontraktowane walki (np. finał beefu Labryga–Załęcki na FAME 34, 12.12.2026).
 
 ## Struktura
 
-- `index.html` — interfejs (zakładki, toolbar, panel)
-- `data.js` — **wszystkie dane**: zawodnicy, beefy, walki z wynikami, zgody, zapowiedzi, prognozy, oś czasu
-- `app.js` — graf siłowy SVG (pan/zoom/drag), panele, filtry, wyszukiwarka
-- `style.css` — wygląd
+- `data.js` — wszystkie dane: `FIGHTERS`, `BEEFS` (status: aktywny / rozwiązany walką / zakończony zgodą), `FIGHTS` (ze zwycięzcą i metodą), `TRUCES`, `UPCOMING`, `FORECASTS`
+- `app.js` — symulacja siłowa, render SVG, interakcje, panel, TOPKI
+- `index.html`, `style.css` — interfejs
 
-## Rozszerzanie
-
-Dopisz wpisy w `data.js` (`FIGHTERS`, `BEEFS`, `FIGHTS`, `TRUCES`, `UPCOMING`, `FORECASTS`, `TIMELINE_EXTRA`) — mapa, bilanse i oś czasu aktualizują się automatycznie.
+Nowe relacje dodajesz w `data.js` — graf, bilanse, TOPKI i radar aktualizują się same.
 
 ## Źródła i zastrzeżenia
 
-Dane zestawione z publicznych źródeł (pl.wikipedia.org, zawodtyper.pl, kanalsportowy.pl, fightsport.pl, sport.interia.pl, sport1.pl, supersport.se.pl, mma.pl, efortuna.pl, meczyki.pl), stan: grudzień 2026. Bilanse liczone tylko z walk ujętych w bazie. Projekt rozrywkowo-edukacyjny.
+Dane z publicznych źródeł (m.in. pl.wikipedia.org, zawodtyper.pl, kanalsportowy.pl, fightsport.pl, sport.interia.pl, efortuna.pl, mma.pl), stan: grudzień 2026. Bilanse liczone wyłącznie z walk ujętych w bazie — mogą być niepełne. Projekt rozrywkowo-edukacyjny.

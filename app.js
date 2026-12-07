@@ -1,45 +1,28 @@
 // ============================================================
-// MAPA RELACJI — logika (graf siłowy + panele)
+// FREAK RELATIONS — interaktywny graf relacji zawodników
 // ============================================================
 const fighterById = Object.fromEntries(FIGHTERS.map(f => [f.id, f]));
-const orgOf = (id) => ORGS[fighterById[id].org] || { name: "—", color: "#94a3b8" };
+const orgOf = (id) => ORGS[fighterById[id].org] || ORGS.inny;
 
-// Krawędzie: beef (aktywny / rozwiązany), walka (ze zwycięzcą), zgoda, zapowiedziana
+// krawędzie
 const EDGES = [];
-BEEFS.forEach(b => EDGES.push({
-  type: "beef", resolved: b.status !== "aktywny", a: b.a, b: b.b, icon: b.icon,
-  title: b.label, status: b.status, since: b.since,
-}));
-FIGHTS.forEach(f => EDGES.push({
-  type: "fight", a: f.a, b: f.b, winner: f.winner, method: f.method, round: f.round,
-  event: f.event, date: f.date, formula: f.formula, title: f.label,
-}));
-TRUCES.forEach(t => EDGES.push({ type: "truce", a: t.a, b: t.b, date: t.date, icon: t.icon, title: t.label }));
-UPCOMING.forEach(u => EDGES.push({ type: "upcoming", a: u.a, b: u.b, event: u.event, date: u.date, formula: u.formula, title: u.label }));
+BEEFS.forEach(b => EDGES.push({ type: "beef", resolved: b.status !== "aktywny", ...b }));
+FIGHTS.forEach(f => EDGES.push({ type: "fight", ...f }));
+TRUCES.forEach(t => EDGES.push({ type: "truce", ...t }));
+UPCOMING.forEach(u => EDGES.push({ type: "upcoming", ...u }));
 
-// ---------- Statystyki ----------
+// ---------- statystyki ----------
 (function stats() {
-  const beefsActive = BEEFS.filter(b => b.status === "aktywny").length;
+  const active = BEEFS.filter(b => b.status === "aktywny").length;
   document.getElementById("stats").innerHTML = `
-    <div class="stat s-f"><b>${FIGHTERS.length}</b><span>zawodników</span></div>
-    <div class="stat s-beef"><b>${beefsActive}</b><span>aktywnych konfliktów</span></div>
-    <div class="stat s-fight"><b>${FIGHTS.length}</b><span>walk z wynikami</span></div>
-    <div class="stat s-truce"><b>${TRUCES.length}</b><span>pojednania</span></div>
+    <div class="stat c4"><b>${FIGHTERS.length}</b><span>zawodników</span></div>
+    <div class="stat c1"><b>${active}</b><span>aktywnych wojen</span></div>
+    <div class="stat c2"><b>${FIGHTS.length}</b><span>walk z wynikiem</span></div>
+    <div class="stat c3"><b>${TRUCES.length}</b><span>pojednania</span></div>
     <div class="stat"><b>${UPCOMING.length}</b><span>zapowiedziane</span></div>`;
 })();
 
-// ---------- Zakładki ----------
-document.querySelectorAll(".tab").forEach(btn => {
-  btn.addEventListener("click", () => {
-    document.querySelectorAll(".tab").forEach(b => b.classList.remove("active"));
-    document.querySelectorAll(".tabpage").forEach(p => p.classList.remove("active"));
-    btn.classList.add("active");
-    document.getElementById("tab-" + btn.dataset.tab).classList.add("active");
-  });
-});
-function openTab(name) { document.querySelector(`.tab[data-tab="${name}"]`).click(); }
-
-// ---------- Bilanse (z walk w bazie) ----------
+// ---------- bilans ----------
 function recordOf(id) {
   let w = 0, l = 0;
   FIGHTS.forEach(f => {
@@ -51,13 +34,16 @@ function recordOf(id) {
 }
 
 // ============================================================
-// GRAF
+// SYMULACJA SIŁOWA
 // ============================================================
 const svg = document.getElementById("graph");
 const NS = "http://www.w3.org/2000/svg";
-let view = { k: 1, x: 0, y: 0 };
 let sim = { nodes: [], edges: [] };
 let selected = null;
+let hovered = null;
+let view = { k: 1, x: 0, y: 0 };
+
+const LINK_LEN = { beef: 235, fight: 155, truce: 175, upcoming: 205 };
 
 function activeTypes() {
   return {
@@ -67,77 +53,77 @@ function activeTypes() {
     upcoming: document.getElementById("f-upcoming").checked,
   };
 }
-["f-beef", "f-fight", "f-truce", "f-upcoming"].forEach(id =>
-  document.getElementById(id).addEventListener("change", () => { layout(); render(); }));
 
-function relLabel(e) {
-  if (e.type === "beef") return `${e.icon || "💢"} konflikt (${e.status}) · od ${e.since}`;
-  if (e.type === "fight") return `⚔ ${e.event} · ${e.date} · ${e.formula}`;
-  if (e.type === "truce") return `${e.icon || "🤝"} zgoda · ${e.date}`;
-  return `⏳ ${e.event} · ${e.date} · ${e.formula}`;
-}
-function relDesc(e) {
-  if (e.type === "fight") {
-    const wn = e.winner ? fighterById[e.winner].nick : "remis";
-    return `${e.title}<br><span class="r-win">🏆 ${wn} — ${e.method}${e.round ? " (" + e.round + ")" : ""}</span>`;
-  }
-  return e.title;
-}
-
-function layout() {
+function computeSim() {
   const t = activeTypes();
   const edges = EDGES.filter(e => t[e.type]);
   const used = new Set();
   edges.forEach(e => { used.add(e.a); used.add(e.b); });
-  // stopień węzła wg widocznych relacji
   const deg = {};
   edges.forEach(e => { deg[e.a] = (deg[e.a] || 0) + 1; deg[e.b] = (deg[e.b] || 0) + 1; });
+
   const W = svg.clientWidth || 900, H = svg.clientHeight || 600;
-  const nodes = FIGHTERS.filter(f => used.has(f.id)).map((f, i) => ({
-    id: f.id, x: W / 2 + Math.cos(i * 2.39996) * (120 + (deg[f.id] || 1) * 22),
-    y: H / 2 + Math.sin(i * 2.39996) * (100 + (deg[f.id] || 1) * 18),
-    vx: 0, vy: 0, fixed: false,
-    r: 15 + Math.min(14, (deg[f.id] || 1) * 2.2),
-  }));
+  // zachowaj pozycje węzłów, które już istnieją (stabilność przy filtrach)
+  const prev = Object.fromEntries(sim.nodes.map(n => [n.id, n]));
+  const nodes = FIGHTERS.filter(f => used.has(f.id)).map((f, i) => {
+    const p = prev[f.id];
+    const ang = i * 2.39996;
+    return {
+      id: f.id,
+      x: p && !p.fixedByDrag ? p.x : W / 2 + Math.cos(ang) * (130 + (deg[f.id] || 1) * 25),
+      y: p && !p.fixedByDrag ? p.y : H / 2 + Math.sin(ang) * (110 + (deg[f.id] || 1) * 20),
+      vx: 0, vy: 0,
+      r: 15 + Math.min(15, (deg[f.id] || 1) * 2.4),
+      fixedByDrag: p ? p.fixedByDrag : false,
+    };
+  });
   const idx = Object.fromEntries(nodes.map((n, i) => [n.id, i]));
 
-  for (let it = 0; it < 400; it++) {
-    const alpha = 1 - it / 400;
+  for (let it = 0; it < 420; it++) {
+    const alpha = 1 - it / 420;
+    // odpychanie
     for (let i = 0; i < nodes.length; i++) {
       const a = nodes[i];
       for (let j = i + 1; j < nodes.length; j++) {
         const b = nodes[j];
         let dx = a.x - b.x, dy = a.y - b.y;
         let d2 = dx * dx + dy * dy;
-        if (d2 < 1) { dx = Math.random() - 0.5; dy = Math.random() - 0.5; d2 = 1; }
-        const rep = 26000 / d2;
-        const f = rep * alpha;
-        a.vx += dx / Math.sqrt(d2) * f; a.vy += dy / Math.sqrt(d2) * f;
-        b.vx -= dx / Math.sqrt(d2) * f; b.vy -= dy / Math.sqrt(d2) * f;
+        if (d2 < 4) { dx = (Math.random() - .5) * 2; dy = (Math.random() - .5) * 2; d2 = 4; }
+        const d = Math.sqrt(d2);
+        const minD = (a.r + b.r + 28);
+        let f = 30000 / d2;
+        if (d < minD) f += (minD - d) * 1.2; // kolizje
+        f *= alpha;
+        a.vx += dx / d * f; a.vy += dy / d * f;
+        b.vx -= dx / d * f; b.vy -= dy / d * f;
       }
     }
+    // sprężyny
     edges.forEach(e => {
       const a = nodes[idx[e.a]], b = nodes[idx[e.b]];
       if (!a || !b) return;
       const dx = b.x - a.x, dy = b.y - a.y;
       const d = Math.hypot(dx, dy) || 1;
-      const target = e.type === "beef" ? 210 : 150;
-      const f = (d - target) * 0.05 * alpha;
+      const f = (d - LINK_LEN[e.type]) * 0.055 * alpha;
       a.vx += dx / d * f; a.vy += dy / d * f;
       b.vx -= dx / d * f; b.vy -= dy / d * f;
     });
+    // grawitacja + integracja
     nodes.forEach(n => {
-      if (n.fixed) return;
-      n.vx += (W / 2 - n.x) * 0.012; n.vy += (H / 2 - n.y) * 0.012;
-      n.x += n.vx * 0.35; n.y += n.vy * 0.35;
+      if (n.fixedByDrag) return;
+      n.vx += (W / 2 - n.x) * 0.013; n.vy += (H / 2 - n.y) * 0.013;
+      n.x += n.vx * 0.32; n.y += n.vy * 0.32;
       n.vx *= 0.55; n.vy *= 0.55;
-      n.x = Math.max(40, Math.min(W - 40, n.x));
-      n.y = Math.max(36, Math.min(H - 36, n.y));
+      n.x = Math.max(42, Math.min(W - 42, n.x));
+      n.y = Math.max(38, Math.min(H - 38, n.y));
     });
   }
   sim = { nodes, edges, idx };
 }
 
+// ============================================================
+// RENDER
+// ============================================================
 function mk(tag, attrs, text) {
   const el = document.createElementNS(NS, tag);
   for (const [k, v] of Object.entries(attrs || {})) el.setAttribute(k, v);
@@ -145,73 +131,90 @@ function mk(tag, attrs, text) {
   return el;
 }
 
+function shortMethod(e) {
+  const m = e.method || "";
+  const map = {
+    "nokaut": "KO", "techniczny nokaut": "TKO", "TKO": "TKO",
+    "poddanie": "SUB", "jednogłośna decyzja": "PT", "niejednogłośna decyzja": "PT*",
+    "decyzja (punkty)": "PT", "dyskwalifikacja": "DQ",
+    "zwycięstwo": "W", "zwycięstwo duetu z ojcem": "2v2 W",
+  };
+  for (const [k, v] of Object.entries(map)) if (m.startsWith(k)) return v;
+  return m.slice(0, 10);
+}
+
+function relLabel(e) {
+  if (e.type === "beef") return `💢 konflikt (${e.status}) · od ${e.since}`;
+  if (e.type === "fight") return `⚔ ${e.event} · ${e.date}${e.formula ? " · " + e.formula : ""}`;
+  if (e.type === "truce") return `🤝 zgoda · ${e.date}`;
+  return `⏳ ${e.event} · ${e.date} · ${e.formula}`;
+}
+
 function render() {
   svg.innerHTML = "";
   const defs = mk("defs");
-  defs.innerHTML = `<marker id="arr" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+  defs.innerHTML = `<marker id="arr" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto">
     <path d="M 0 1 L 10 5 L 0 9 z" fill="#facc15"/></marker>`;
   svg.appendChild(defs);
   const root = mk("g", { id: "root" });
   svg.appendChild(root);
-  applyView(root);
 
   const t = activeTypes();
   const nodeMap = Object.fromEntries(sim.nodes.map(n => [n.id, n]));
+  // węzły podłączone do zaznaczonego / hover
+  const focus = hovered || selected;
+  const focusSet = new Set();
+  if (focus) {
+    focusSet.add(focus);
+    sim.edges.forEach(e => { if (e.a === focus) focusSet.add(e.b); if (e.b === focus) focusSet.add(e.a); });
+  }
 
   sim.edges.forEach(e => {
     if (!t[e.type]) return;
     const a = nodeMap[e.a], b = nodeMap[e.b];
     if (!a || !b) return;
-    const g = mk("g", { class: "edge-g", "data-a": e.a, "data-b": e.b });
+    const faded = focus && !(e.a === focus || e.b === focus);
+    const g = mk("g");
+    let line;
     if (e.type === "fight") {
-      // linia biegnie od zwycięzcy do pokonanego — strzałka wskazuje przegranego
       const winner = e.winner === e.a ? a : e.winner === e.b ? b : null;
       const loser = e.winner === e.a ? b : e.winner === e.b ? a : null;
       const p1 = winner || a, p2 = loser || b;
-      const line = mk("line", {
-        x1: p1.x, y1: p1.y, x2: p2.x, y2: p2.y,
-        class: `edge ${e.type}`,
-      });
+      line = mk("line", { x1: p1.x, y1: p1.y, x2: p2.x, y2: p2.y,
+        class: `edge fight${faded ? " faded" : ""}` });
       if (winner && loser) line.setAttribute("marker-end", "url(#arr)");
-      const tt = mk("title");
-      tt.textContent = `${relLabel(e)} — ${relDesc(e).replace(/<[^>]+>/g, " ")}`;
-      line.appendChild(tt);
-      g.appendChild(line);
       if (winner) {
-        const wx = a === winner ? a.x : b.x, wy = a === winner ? a.y : b.y;
-        const lx = a === winner ? b.x : a.x, ly = a === winner ? b.y : a.y;
-        const t2 = 0.24;
-        const px = wx + (lx - wx) * t2, py = wy + (ly - wy) * t2;
-        const off = (e.a === e.b) ? [0, -10] : [0, -14];
-        const wl = mk("text", { x: px + off[0], y: py + off[1], class: "wlabel" }, "🏆 " + fighterById[e.winner].nick);
-        g.appendChild(wl);
+        const t2 = 0.22;
+        const px = p1.x + (p2.x - p1.x) * t2, py = p1.y + (p2.y - p1.y) * t2;
+        g.appendChild(mk("text", { x: px, y: py - 13, class: "wlabel" }, "🏆 " + fighterById[e.winner].nick));
       }
-      // metoda przy środku
       const mx = (a.x + b.x) / 2, my = (a.y + b.y) / 2;
       g.appendChild(mk("text", { x: mx, y: my + 4, class: "elabel" }, shortMethod(e)));
     } else {
-      const line = mk("line", {
-        x1: a.x, y1: a.y, x2: b.x, y2: b.y,
-        class: `edge ${e.type}${e.type === "beef" && e.resolved ? " resolved" : ""}`,
-      });
-      const tt = mk("title");
-      tt.textContent = relLabel(e) + " — " + e.title;
-      line.appendChild(tt);
-      g.appendChild(line);
+      line = mk("line", { x1: a.x, y1: a.y, x2: b.x, y2: b.y,
+        class: `edge ${e.type}${e.type === "beef" && e.resolved ? " resolved" : ""}${faded ? " faded" : ""}` });
       const mx = (a.x + b.x) / 2, my = (a.y + b.y) / 2;
       const icon = e.type === "beef" ? (e.resolved ? "✅" : "🔥") : e.type === "truce" ? "🤝" : "⏳";
       g.appendChild(mk("text", { x: mx, y: my + 4, class: "elabel" }, icon));
     }
+    const tt = mk("title");
+    tt.textContent = relLabel(e) + " — " + (e.type === "fight"
+      ? `${fighterById[e.a].nick} vs ${fighterById[e.b].nick}: ${e.label} [🏆 ${fighterById[e.winner].nick} — ${e.method}]`
+      : e.label);
+    line.appendChild(tt);
+    g.appendChild(line);
     root.appendChild(g);
   });
 
   sim.nodes.forEach(n => {
     const f = fighterById[n.id];
-    const g = mk("g", { class: "gnode" + (selected === n.id ? " selected" : ""), "data-id": n.id });
+    const faded = focus && !focusSet.has(n.id);
+    const g = mk("g", { class: `gnode${selected === n.id ? " selected" : ""}${faded ? " faded" : ""}`, "data-id": n.id });
     g.appendChild(mk("circle", { cx: n.x, cy: n.y, r: n.r, fill: orgOf(n.id).color }));
     const initials = f.nick.split(" ").map(w => w[0]).slice(0, 2).join("").toUpperCase();
-    g.appendChild(mk("text", { x: n.x, y: n.y + 4.5, "font-size": "12", "font-weight": "700", fill: "#fff", "text-anchor": "middle", "pointer-events": "none" }, initials));
-    g.appendChild(mk("text", { x: n.x, y: n.y + n.r + 15 }, f.nick));
+    g.appendChild(mk("text", { x: n.x, y: n.y + 4.5, "font-size": "12", "font-weight": "700",
+      fill: "#fff", "text-anchor": "middle", "pointer-events": "none" }, initials));
+    g.appendChild(mk("text", { x: n.x, y: n.y + n.r + 15, class: "nlabel" }, f.nick));
     const tt = mk("title");
     tt.textContent = `${f.nick} (${f.name}) — ${orgOf(n.id).name}`;
     g.appendChild(tt);
@@ -220,19 +223,8 @@ function render() {
   applyView(root);
 }
 
-function shortMethod(e) {
-  const m = e.method || "";
-  const map = { "nokaut": "KO", "techniczny nokaut": "TKO", "TKO": "TKO", "poddanie": "SUB",
-    "jednogłośna decyzja": "PT", "niejednogłośna decyzja": "PT*", "decyzja (punkty)": "PT",
-    "dyskwalifikacja (nielegalne uderzenia głową)": "DQ" };
-  for (const [k, v] of Object.entries(map)) if (m.startsWith(k)) return v;
-  return m.slice(0, 8);
-}
-
-// ---------- widok (pan/zoom) ----------
-function applyView(root) {
-  root.setAttribute("transform", `translate(${view.x},${view.y}) scale(${view.k})`);
-}
+// ---------- pan / zoom / drag ----------
+function applyView(root) { root.setAttribute("transform", `translate(${view.x},${view.y}) scale(${view.k})`); }
 function clientToSvg(cx, cy) {
   const rect = svg.getBoundingClientRect();
   return { x: (cx - rect.left - view.x) / view.k, y: (cy - rect.top - view.y) / view.k };
@@ -241,20 +233,22 @@ svg.addEventListener("wheel", (ev) => {
   ev.preventDefault();
   const rect = svg.getBoundingClientRect();
   const cx = ev.clientX - rect.left, cy = ev.clientY - rect.top;
-  const k2 = Math.max(0.4, Math.min(3, view.k * (ev.deltaY < 0 ? 1.12 : 0.89)));
+  const k2 = Math.max(0.35, Math.min(3.2, view.k * (ev.deltaY < 0 ? 1.12 : 0.9)));
   view.x = cx - (cx - view.x) * (k2 / view.k);
   view.y = cy - (cy - view.y) * (k2 / view.k);
   view.k = k2;
   applyView(document.getElementById("root"));
 }, { passive: false });
+svg.addEventListener("dblclick", resetView);
+function resetView() { view = { k: 1, x: 0, y: 0 }; applyView(document.getElementById("root")); }
+document.getElementById("btn-reset").addEventListener("click", resetView);
 
-let drag = null; // {type:'pan'|'node', ...}
+let drag = null;
 svg.addEventListener("mousedown", (ev) => {
-  const gnode = ev.target.closest(".gnode");
-  if (gnode) {
-    const id = gnode.dataset.id;
-    const n = sim.nodes.find(n => n.id === id);
-    drag = { type: "node", node: n };
+  const gn = ev.target.closest(".gnode");
+  if (gn) {
+    const n = sim.nodes.find(n => n.id === gn.dataset.id);
+    drag = { type: "node", node: n, moved: false, sx: ev.clientX, sy: ev.clientY };
   } else {
     drag = { type: "pan", sx: ev.clientX, sy: ev.clientY, ox: view.x, oy: view.y };
     svg.classList.add("dragging");
@@ -267,25 +261,45 @@ window.addEventListener("mousemove", (ev) => {
     view.y = drag.oy + (ev.clientY - drag.sy);
     applyView(document.getElementById("root"));
   } else {
+    if (Math.hypot(ev.clientX - drag.sx, ev.clientY - drag.sy) > 3) drag.moved = true;
     const p = clientToSvg(ev.clientX, ev.clientY);
-    drag.node.x = p.x; drag.node.y = p.y; drag.node.fixed = true;
+    drag.node.x = p.x; drag.node.y = p.y; drag.node.fixedByDrag = true;
     render();
   }
 });
-window.addEventListener("mouseup", () => {
-  if (drag && drag.type === "pan") svg.classList.remove("dragging");
-  drag = null;
-});
+window.addEventListener("mouseup", () => { if (drag && drag.type === "pan") svg.classList.remove("dragging"); drag = null; });
 svg.addEventListener("click", (ev) => {
-  const gnode = ev.target.closest(".gnode");
-  if (gnode) { selectFighter(gnode.dataset.id); }
+  const gn = ev.target.closest(".gnode");
+  if (gn && !(drag && drag.moved)) selectFighter(gn.dataset.id);
 });
-svg.addEventListener("touchstart", (ev) => {
-  const gnode = ev.target.closest(".gnode");
-  if (ev.touches.length === 1 && gnode) selectFighter(gnode.dataset.id);
-}, { passive: true });
+svg.addEventListener("mouseover", (ev) => {
+  const gn = ev.target.closest(".gnode");
+  const id = gn ? gn.dataset.id : null;
+  if (id !== hovered) { hovered = id; if (!drag) render(); }
+});
+svg.addEventListener("mouseleave", () => { if (hovered !== null) { hovered = null; render(); } });
 
-// ---------- panel zawodnika ----------
+// ============================================================
+// PANEL ZAWODNIKA / TOPKI
+// ============================================================
+function relDesc(e, id) {
+  if (e.type === "fight") {
+    const wn = fighterById[e.winner].nick;
+    return `${e.label}<br><span class="r-win">🏆 ${wn} — ${e.method}${e.round ? " (" + e.round + ")" : ""}</span>`;
+  }
+  return e.label;
+}
+function relCard(e, id) {
+  const other = fighterById[e.a === id ? e.b : e.a];
+  const icon = e.type === "fight" ? "⚔" : e.type === "truce" ? "🤝" : e.type === "upcoming" ? "⏳"
+    : (e.resolved ? "✅" : "🔥");
+  return `<div class="rel ${e.type}" onclick="selectFighter('${other.id}')">
+    <b>${icon} ${other.nick}</b>
+    <div class="r-meta">${relLabel(e)}</div>
+    <div>${relDesc(e, id)}</div>
+  </div>`;
+}
+
 function selectFighter(id) {
   selected = id;
   render();
@@ -293,20 +307,13 @@ function selectFighter(id) {
   const org = orgOf(id);
   const rec = recordOf(id);
   const rels = EDGES.filter(e => e.a === id || e.b === id);
-  const beefs = rels.filter(e => e.type === "beef");
-  const fights = rels.filter(e => e.type === "fight");
-  const truces = rels.filter(e => e.type === "truce");
-  const upcoming = rels.filter(e => e.type === "upcoming");
-
-  const initials = f.nick.split(" ").map(w => w[0]).slice(0, 2).join("").toUpperCase();
-  const relHtml = (e) => {
-    const other = fighterById[e.a === id ? e.b : e.a];
-    return `<div class="rel ${e.type}" onclick="selectFighter('${other.id}')">
-      <b>${e.type === "fight" ? "⚔" : e.type === "truce" ? "🤝" : e.type === "upcoming" ? "⏳" : (e.resolved ? "✅" : "🔥")} ${other.nick}</b>
-      <div class="r-meta">${relLabel(e)}</div>
-      <div>${relDesc(e)}</div>
-    </div>`;
+  const parts = {
+    beef: rels.filter(e => e.type === "beef"),
+    fight: rels.filter(e => e.type === "fight"),
+    truce: rels.filter(e => e.type === "truce"),
+    upcoming: rels.filter(e => e.type === "upcoming"),
   };
+  const initials = f.nick.split(" ").map(w => w[0]).slice(0, 2).join("").toUpperCase();
   document.getElementById("panel").innerHTML = `
     <div class="p-head">
       <div class="avatar" style="background:${org.color}">${initials}</div>
@@ -319,74 +326,77 @@ function selectFighter(id) {
     <div class="record">
       <div class="rec w"><b>${rec.w}</b><span>zwycięstwa</span></div>
       <div class="rec l"><b>${rec.l}</b><span>porażki</span></div>
-      <div class="rec k"><b>${rec.beefs}</b><span>aktywne beefy</span></div>
+      <div class="rec k"><b>${rec.beefs}</b><span>aktywne wojny</span></div>
     </div>
     <p class="desc">${f.desc}</p>
-    ${beefs.length ? `<div class="rel-group-title">💢 Konflikty</div>` + beefs.map(relHtml).join("") : ""}
-    ${fights.length ? `<div class="rel-group-title">⚔ Walki (z wynikami)</div>` + fights.map(relHtml).join("") : ""}
-    ${truces.length ? `<div class="rel-group-title">🤝 Zgody / pojednania</div>` + truces.map(relHtml).join("") : ""}
-    ${upcoming.length ? `<div class="rel-group-title">⏳ Zapowiedziane walki</div>` + upcoming.map(relHtml).join("") : ""}
+    ${parts.beef.length ? `<div class="rel-group-title">💢 Konflikty</div>` + parts.beef.map(e => relCard(e, id)).join("") : ""}
+    ${parts.fight.length ? `<div class="rel-group-title">⚔ Walki — z wynikami</div>` + parts.fight.map(e => relCard(e, id)).join("") : ""}
+    ${parts.truce.length ? `<div class="rel-group-title">🤝 Zgody / pojednania</div>` + parts.truce.map(e => relCard(e, id)).join("") : ""}
+    ${parts.upcoming.length ? `<div class="rel-group-title">⏳ Zapowiedziane walki</div>` + parts.upcoming.map(e => relCard(e, id)).join("") : ""}
     ${f.future ? `<div class="rel-group-title">🔮 Co można się spodziewać</div>
       <div class="future-box">${f.future}</div>` : ""}
   `;
 }
 window.selectFighter = selectFighter;
 
+function defaultPanel() {
+  selected = null;
+  render();
+  // TOPKI
+  const byBeefs = FIGHTERS.map(f => ({ id: f.id, n: recordOf(f.id).beefs }))
+    .filter(x => x.n > 0).sort((a, b) => b.n - a.n).slice(0, 6);
+  const byWins = FIGHTERS.map(f => ({ id: f.id, w: recordOf(f.id).w }))
+    .filter(x => x.w > 0).sort((a, b) => b.w - a.w).slice(0, 6);
+  const row = (x, val, label) => `<div class="top-item" onclick="selectFighter('${x.id}')">
+      <b>${fighterById[x.id].nick}</b><span>${val} ${label}</span></div>`;
+  document.getElementById("panel").innerHTML = `
+    <div class="panel-empty">Kliknij <b>węzeł</b> na mapie relacji, aby zobaczyć profil zawodnika:
+    bilans, konflikty, wyniki walk i prognozy. Najedź na węzeł, aby podświetlić jego powiązania.</div>
+    <h2>🔥 Największe wojny (aktywne beefy)</h2>
+    <div class="top-list">${byBeefs.map(x => row(x, x.n, "🔥")).join("") || "<p class='panel-empty'>—</p>"}</div>
+    <h2>🏆 Najwięcej zwycięstw (w bazie)</h2>
+    <div class="top-list">${byWins.map(x => row(x, x.w, "✅")).join("")}</div>
+    <h2>⏳ Nadchodzące</h2>
+    ${UPCOMING.map(u => `<div class="rel upcoming" onclick="selectFighter('${u.a}')">
+      <b>${fighterById[u.a].nick} vs ${fighterById[u.b].nick}</b>
+      <div class="r-meta">${u.event} · ${u.date} · ${u.formula}</div>
+      <div>${u.label}</div></div>`).join("")}
+  `;
+}
+window.addEventListener("load", defaultPanel);
+
+// ---------- filtry ----------
+["f-beef", "f-fight", "f-truce", "f-upcoming"].forEach(id =>
+  document.getElementById(id).addEventListener("change", () => { computeSim(); render(); }));
+
 // ---------- wyszukiwarka ----------
-document.getElementById("search").addEventListener("input", (ev) => {
-  const q = ev.target.value.trim().toLowerCase();
-  if (!q) return;
-  const f = FIGHTERS.find(f =>
-    f.nick.toLowerCase().includes(q) || f.name.toLowerCase().includes(q));
-  if (f) selectFighter(f.id);
+(function search() {
+  const dl = document.getElementById("fighters-list");
+  dl.innerHTML = FIGHTERS.map(f => `<option value="${f.nick}">`).join("");
+  document.getElementById("search").addEventListener("change", (ev) => {
+    const q = ev.target.value.trim().toLowerCase();
+    const f = FIGHTERS.find(f => f.nick.toLowerCase() === q || f.name.toLowerCase() === q);
+    if (f) selectFighter(f.id);
+  });
+})();
+
+// ---------- losowa wojna ----------
+document.getElementById("btn-random").addEventListener("click", () => {
+  const active = BEEFS.filter(b => b.status === "aktywny");
+  if (!active.length) return;
+  const b = active[Math.floor(Math.random() * active.length)];
+  selectFighter(b.a);
 });
 
-// ---------- karty zawodników ----------
-(function fightersGrid() {
-  const el = document.getElementById("fighters-grid");
-  el.innerHTML = FIGHTERS.map(f => {
-    const org = orgOf(f.id);
-    const rec = recordOf(f.id);
-    const initials = f.nick.split(" ").map(w => w[0]).slice(0, 2).join("").toUpperCase();
-    return `<div class="card" onclick="openFighter('${f.id}')">
-      <div class="avatar" style="background:${org.color}">${initials}</div>
-      <div>
-        <h3>${f.nick}</h3>
-        <div class="c-meta">${f.name} · ${org.name} · bilans ${rec.w}-${rec.l}${rec.beefs ? ` · 🔥${rec.beefs}` : ""}</div>
-        <p>${f.desc.length > 150 ? f.desc.slice(0, 149) + "…" : f.desc}</p>
-      </div>
-    </div>`;
-  }).join("");
-})();
-window.openFighter = (id) => { openTab("siec"); selectFighter(id); };
-
-// ---------- oś czasu ----------
-(function timeline() {
-  const items = [];
-  FIGHTS.forEach(f => items.push({
-    date: f.date, icon: "⚔", text: `<b>${f.event}</b> — ${fighterById[f.a].nick} vs ${fighterById[f.b].nick}. ${f.label}`,
-    res: `🏆 ${fighterById[f.winner].nick}: ${f.method}${f.round ? " (" + f.round + ")" : ""}`,
-  }));
-  TIMELINE_EXTRA.forEach(t => items.push({ date: t.date, icon: t.icon, text: t.text, res: null }));
-  items.sort((a, b) => a.date.localeCompare(b.date));
-  document.getElementById("timeline").innerHTML = items.map(i => `<li>
-    <div class="t-date">${i.icon} ${i.date}</div>
-    <div class="t-text">${i.text}</div>
-    ${i.res ? `<div class="t-res">${i.res}</div>` : ""}
-  </li>`).join("");
-})();
-
-// ---------- prognozy / przyszłość ----------
-(function future() {
-  document.getElementById("forecasts").innerHTML = FORECASTS.map(fc => `
-    <div class="card"><div class="avatar" style="background:#2b3350;width:44px;height:44px;font-size:1.2rem">${fc.icon}</div>
-      <div><h3>${fc.title}</h3><p>${fc.text}</p></div></div>`).join("");
-  document.getElementById("upcoming-list").innerHTML = UPCOMING.map(u => `
-    <div class="up-item"><b>${fighterById[u.a].nick} vs ${fighterById[u.b].nick}</b> — ${u.event} (${u.date})<br>
-    ${u.formula}. ${u.title}</div>`).join("");
+// ---------- prognozy ----------
+(function radar() {
+  document.getElementById("forecasts").innerHTML = FORECASTS.map(fc =>
+    `<div class="fcard"><h3>${fc.title}</h3><p>${fc.text}</p></div>`).join("")
+    + `<div class="up-banner"><b>⏳ Zakontraktowane:</b> ${
+      UPCOMING.map(u => `${fighterById[u.a].nick} vs ${fighterById[u.b].nick} — ${u.event} (${u.date}), ${u.formula}`).join(" · ")}`;
 })();
 
 // ---------- start ----------
-layout();
+computeSim();
 render();
-window.addEventListener("resize", () => { layout(); render(); });
+window.addEventListener("resize", () => { computeSim(); render(); });
