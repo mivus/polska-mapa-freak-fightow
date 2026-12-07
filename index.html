@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Mapa polskich freak fightów — konflikty, zgody, walki</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header>
+  <h1>🥊 Mapa polskich freak fightów</h1>
+  <p class="subtitle">Konflikty, zgody i walki — FAME MMA, Prime Show MMA, High League, Clout MMA i inne</p>
+  <nav class="tabs">
+    <button class="tab active" data-tab="mapa">🗺️ Mapa Polski</button>
+    <button class="tab" data-tab="siec">🕸️ Sieć relacji</button>
+    <button class="tab" data-tab="wydarzenia">📅 Wydarzenia</button>
+    <button class="tab" data-tab="legenda">ℹ️ Legenda</button>
+  </nav>
+</header>
+
+<main>
+  <!-- MAPA -->
+  <section id="tab-mapa" class="tabpage active">
+    <div class="layout">
+      <div id="map"></div>
+      <aside class="panel">
+        <h2>Filtry wydarzeń</h2>
+        <div id="org-filters"></div>
+        <h2>Szczegóły</h2>
+        <div id="map-details" class="details"><p class="muted">Kliknij znacznik na mapie, aby zobaczyć szczegóły gali.</p></div>
+      </aside>
+    </div>
+  </section>
+
+  <!-- SIEĆ RELACJI -->
+  <section id="tab-siec" class="tabpage">
+    <div class="layout">
+      <div id="graph-wrap"><svg id="graph"></svg></div>
+      <aside class="panel">
+        <h2>Filtry relacji</h2>
+        <label class="filter"><input type="checkbox" id="f-konflikt" checked> <span class="dot" style="background:#ef4444"></span> Konflikty</label>
+        <label class="filter"><input type="checkbox" id="f-zgoda" checked> <span class="dot" style="background:#22c55e"></span> Zgody / pojednania</label>
+        <label class="filter"><input type="checkbox" id="f-walka" checked> <span class="dot" style="background:#facc15"></span> Walki</label>
+        <h2>Relacje</h2>
+        <div id="rel-list" class="details"></div>
+      </aside>
+    </div>
+  </section>
+
+  <!-- WYDARZENIA -->
+  <section id="tab-wydarzenia" class="tabpage">
+    <div class="panel wide">
+      <h2>Lista gal i wydarzeń</h2>
+      <div id="event-list"></div>
+    </div>
+  </section>
+
+  <!-- LEGENDA -->
+  <section id="tab-legenda" class="tabpage">
+    <div class="panel wide">
+      <h2>Legenda</h2>
+      <ul class="legend">
+        <li><span class="line" style="border-color:#ef4444"></span> Konflikt / beef (czerwona, ciągła)</li>
+        <li><span class="line dashed" style="border-color:#22c55e"></span> Zgoda / pojednanie (zielona, przerywana)</li>
+        <li><span class="line dashdot" style="border-color:#facc15"></span> Walka w oktagonie (żółta, kropka-kreska)</li>
+      </ul>
+      <h2>Federacje</h2>
+      <ul id="legend-orgs" class="legend"></ul>
+      <h2>Źródła</h2>
+      <p class="muted">Dane zestawione na podstawie publicznych źródeł: pl.wikipedia.org, plotkopedia.com, socialradar.pl, mma.pl, interia.pl, wirtualnemedia.pl, 4influ.pl, glamrap.pl. Projekt edukacyjno-rozrywkowy — dane mogą być niepełne i wymagają aktualizacji. Kod źródłowy: <a href="https://github.com/mivus/polska-mapa-freak-fightow">github.com/mivus/polska-mapa-freak-fightow</a>.</p>
+    </div>
+  </section>
+</main>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="data.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
